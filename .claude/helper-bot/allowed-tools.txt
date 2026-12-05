@@ -1,0 +1,17 @@
+# Helper Bot's tool allowlist. PROTECTED (CODEOWNERS). One rule per line,
+# in Claude Code --allowedTools syntax. Used by the dry run
+# (make bot-dry-run HELPER=1) and every member's scheduled task, so they
+# can't drift; tools/helper-check.sh fails a task whose list differs.
+#
+# NOT a security boundary (see .claude/builder-bot/allowed-tools.txt). The
+# real walls are the server's (docs/plans/helper-bot.md, 1a-2b): a request
+# runs as the member, under their own rules, limited to what the observers
+# can see, for one of their open requests, with Undo; the member's token
+# lives only in their environment's proxy, never in a prompt; the task has
+# no connectors.
+
+Bash(tools/helper-api.sh *)
+Read
+# Write and Edit, under .bot/ only (an Edit rule covers every file-writing
+# tool; Write(...) rules don't match, checked 2026-12-04).
+Edit(.bot/**)
