@@ -4,6 +4,7 @@
 #   tools/helper-api.sh GET /api/agent/helper/queue
 #   tools/helper-api.sh GET /api/agent/helper/schema
 #   tools/helper-api.sh POST /api/agent/helper/<item>/reply @.bot/reply.json
+#   tools/helper-api.sh GET /api/agent/helper/<item>/files/<name>   # saves .bot/files/<name>
 #
 #   As the member, for one of their open requests (<item>):
 #   tools/helper-api.sh --for <item> GET /api/collections/<c>/records [@.bot/query.json] [key=value ...]
@@ -118,7 +119,16 @@ path="${2:?path}"
 shift 2
 
 [[ "$path" != *..* && "$path" != *\?* && "$path" != *#* ]] || die "no '..', '?', or '#' in the path; give query parameters as arguments"
+save=""
 case "$path" in
+  /api/agent/helper/*/files/*)
+    # An attachment on one of the member's requests: saved under
+    # .bot/files/, apart from the run file and the JSON bodies.
+    [[ -z "$item" ]] || die "Helper Bot's own endpoints don't take --for"
+    [[ "$method" == GET && $# -eq 0 ]] || die "fetch an attachment with GET and nothing else"
+    [[ "$path" =~ ^/api/agent/helper/[a-z0-9]{15}/files/([A-Za-z0-9][A-Za-z0-9_.-]{0,199})$ ]] || die "that isn't an attachment name from the queue"
+    save=".bot/files/${BASH_REMATCH[1]}"
+    ;;
   /api/agent/helper/*)
     [[ -z "$item" ]] || die "Helper Bot's own endpoints don't take --for"
     ;;
@@ -185,6 +195,13 @@ fi
 
 code=""
 request "$method" "$path" "$item" "$body" ${query[@]+"${query[@]}"}
+if [[ -n "$save" && "$code" == 200 ]]; then
+  [[ ! -L "$botdir" && ! -L "$botdir/files" && ! -L "$root/$save" ]] || die "no links under .bot/"
+  mkdir -p "$botdir/files"
+  cp "$dir/body" "$root/$save"
+  echo "saved $save (read it with Read)"
+  exit 0
+fi
 cat "$dir/body"
 echo
 if [[ "$code" == 401 ]]; then
